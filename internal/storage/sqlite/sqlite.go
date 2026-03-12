@@ -35,26 +35,40 @@ func New(cfg *config.Config) (*Sqlite, error) {
 	}, nil
 }
 
-func (s *Sqlite) CreateStudent(name string, email string, age int) (int64, error) {
+func (s *Sqlite) CreateStudent(name string, email string, age int) (types.Student, error) {
 	stmt, err := s.Db.Prepare("INSERT INTO students (name,email,age) VALUES (?,?,?)")
 
 	if err != nil {
-		return 0, err
+		return types.Student{}, err
 	}
 
 	defer stmt.Close()
 
 	result, err := stmt.Exec(name, email, age)
 	if err != nil {
-		return 0, err
+		return types.Student{}, err
 	}
 
 	lastId, err := result.LastInsertId()
 	if err != nil {
-		return 0, err
+		return types.Student{}, err
 	}
 
-	return lastId, nil
+	var student types.Student
+
+	fetchStmt, err := s.Db.Prepare("SELECT id, name, email, age FROM students WHERE id = ? LIMIT 1")
+	if err != nil {
+		return types.Student{}, nil
+	}
+
+	defer fetchStmt.Close()
+
+	err = fetchStmt.QueryRow(lastId).Scan(&student.Id, &student.Name, &student.Email, &student.Age)
+	if err != nil {
+		return types.Student{}, nil
+	}
+
+	return student, nil
 
 }
 
@@ -106,4 +120,93 @@ func (s *Sqlite) GetStudents() ([]types.Student, error) {
 		students = append(students, student)
 	}
 	return students, nil
+}
+
+func (s *Sqlite) UpdateStudent(id int64, name string, email string, age int) (types.Student, error) {
+	stmt, err := s.Db.Prepare("UPDATE students SET name = ?, email = ?, age = ? WHERE id = ?")
+	if err != nil {
+		return types.Student{}, nil
+	}
+
+	defer stmt.Close()
+
+	result, err := stmt.Exec(name, email, age, id)
+	if err != nil {
+		return types.Student{}, nil
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return types.Student{}, nil
+	}
+	if rows == 0 {
+		return types.Student{}, fmt.Errorf("student with id %d not found", id)
+	}
+
+	var student types.Student
+
+	fetchStmt, err := s.Db.Prepare("SELECT id, name, email, age FROM students WHERE id = ?")
+	if err != nil {
+		return types.Student{}, nil
+	}
+
+	defer fetchStmt.Close()
+
+	err = fetchStmt.QueryRow(id).Scan(&student.Id, &student.Name, &student.Email, &student.Age)
+	if err != nil {
+		return types.Student{}, err
+	}
+
+	return student, nil
+}
+
+func (s *Sqlite) PatchStudent(id int64, name *string, email *string, age *int) (types.Student, error) {
+	query := "UPDATE students SET "
+	var args []any
+
+	if name != nil {
+		query += "name = ?, "
+		args = append(args, *name)
+	}
+
+	if email != nil {
+		query += "email = ?, "
+		args = append(args, *email)
+	}
+
+	if age != nil {
+		query += "age = ?, "
+		args = append(args, *age)
+	}
+
+	if len(args) == 0 {
+		return s.GetStudentById(id)
+	}
+
+	query = query[:len(query)-2]
+
+	query += " WHERE ID = ?"
+	args = append(args, id)
+
+	stmt, err := s.Db.Prepare(query)
+	if err != nil {
+		return types.Student{}, err
+	}
+
+	defer stmt.Close()
+
+	result, err := stmt.Exec(args...)
+	if err != nil {
+		return types.Student{}, err
+	}
+
+	rows,err:=result.RowsAffected()
+	if err != nil {
+		return types.Student{}, nil
+	}
+	if rows == 0 {
+		return types.Student{}, fmt.Errorf("student with id %d not found", id)
+	}
+	
+	return s.GetStudentById(id)
 }
