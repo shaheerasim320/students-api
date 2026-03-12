@@ -210,3 +210,28 @@ func (s *Sqlite) PatchStudent(id int64, name *string, email *string, age *int) (
 	
 	return s.GetStudentById(id)
 }
+
+func (s *Sqlite) DeleteStudent (id int64) (error) {
+	stmt,err:=s.Db.Prepare("DELETE FROM students WHERE id = ?")
+	if err!=nil{
+		return err
+	}
+
+	defer stmt.Close()
+
+	result,err:=stmt.Exec(id)
+	if err!=nil{
+		return  err
+	}
+
+	rows,err:=result.RowsAffected()
+	if err!=nil{
+		return  err
+	}
+
+	if rows==0{
+		return fmt.Errorf("no student found with id %d",id)
+	}
+	
+	return nil
+}

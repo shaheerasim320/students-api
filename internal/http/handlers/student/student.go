@@ -169,3 +169,25 @@ func Patch(storage storage.Storage) http.HandlerFunc {
 		response.WriteJson(w,http.StatusOK,updatedStudent)
 	}
 }
+
+func Delete(storage storage.Storage) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id:=r.PathValue("id")
+		slog.Info("delet student",slog.String("id",id))
+
+		intId,err:=strconv.ParseInt(id,10,64)
+		if err!=nil{
+			response.WriteJson(w,http.StatusBadRequest,response.Error(err))
+			return 
+		}
+
+		err=storage.DeleteStudent(intId)
+		if err!=nil{
+			slog.Error("Failed to delete student",slog.String("id",id),slog.Any("error",err))
+			response.WriteJson(w,http.StatusInternalServerError,response.Error(err))
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

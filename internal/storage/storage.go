@@ -8,4 +8,5 @@ type Storage interface {
 	GetStudents() ([]types.Student, error)
 	UpdateStudent(id int64, name string, email string, age int) (types.Student, error)
 	PatchStudent(id int64, name *string, email *string, age *int) (types.Student, error)
+	DeleteStudent(id int64) (error)
 }
